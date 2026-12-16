@@ -32,7 +32,7 @@ Write the kept scenarios down before building, one line each. Then say which axe
 
 The harness page renders the component once per scenario in a single column, with a short text label above each instance.
 
-A scratch route inside the app holds the real component, imported from the project and untouched. The route inherits the app's layout, fonts, global styles and providers for free.
+A scratch route inside the app holds the real component, imported from the project and untouched. The route inherits the app's layout, fonts, global styles and providers for free. Guard it so a production build either omits the route or answers not found, checking `process.env.NODE_ENV` or the framework's development flag.
 
 Where the framework splits server from client components, the page is client code, `"use client"` in Next. Otherwise fixture data can silently vanish crossing that boundary, and the page renders empty.
 
@@ -71,3 +71,4 @@ The page is half the report, so it outlives the findings table. Leave it running
 | --- | --- |
 | A harness page with no `"use client"` where the framework splits server from client | The harness is broken, not the component; make the page client code and reload once |
 | A break in the table but unmarked on the page | Note it under the scenario's label; the page reads as the report on its own |
+| A scratch route reachable in a production build | Guard it so a production build omits the route or answers not found |
