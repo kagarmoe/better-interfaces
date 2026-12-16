@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync, realpathSync, readdirSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -118,7 +118,8 @@ export function headingProblems(text) {
 function walk(dir) {
   return readdirSync(dir).flatMap((name) => {
     const p = join(dir, name);
-    return statSync(p).isDirectory() ? walk(p) : [p];
+    // lstat never follows a symlinked directory out of the tree.
+    return lstatSync(p).isDirectory() ? walk(p) : [p];
   });
 }
 
@@ -143,7 +144,7 @@ export function lint(root, { baseRef } = {}) {
   const read = (p) => readFileSync(join(root, p), "utf8");
 
   const skillsDir = join(root, "skills");
-  const skillNames = readdirSync(skillsDir).filter((n) => statSync(join(skillsDir, n)).isDirectory());
+  const skillNames = readdirSync(skillsDir).filter((n) => lstatSync(join(skillsDir, n)).isDirectory());
   const readme = read("README.md");
 
   const plugin = JSON.parse(read(".claude-plugin/plugin.json"));
@@ -161,6 +162,11 @@ export function lint(root, { baseRef } = {}) {
     const entry = `${dir}/SKILL.md`;
     if (!existsSync(join(root, entry))) {
       fail(dir, "missing SKILL.md");
+      continue;
+    }
+    const realDir = realpathSync(join(root, dir));
+    if (!realpathSync(join(root, entry)).startsWith(realDir + "/")) {
+      fail(entry, "SKILL.md is a symlink that leaves the skill directory");
       continue;
     }
     const text = read(entry);
@@ -181,6 +187,10 @@ export function lint(root, { baseRef } = {}) {
     let implicitOff = false;
     if (!existsSync(join(root, yamlPath))) fail(dir, "missing agents/openai.yaml");
     else {
+      if (!realpathSync(join(root, yamlPath)).startsWith(realDir + "/")) {
+        fail(yamlPath, "agents/openai.yaml is a symlink that leaves the skill directory");
+        continue;
+      }
       const yaml = read(yamlPath);
       const display = yaml.match(/display_name:\s*"?([^"\n]+)"?/)?.[1] ?? "";
       if (display.toLowerCase().replace(/\s+/g, "-") !== name) {
@@ -217,6 +227,18 @@ export function lint(root, { baseRef } = {}) {
     const linked = new Set([join(root, entry)]);
     for (const file of files) {
       const rel = relative(root, file);
+      if (!existsSync(file)) {
+        fail(rel, "broken symlink");
+        continue;
+      }
+      if (!realpathSync(file).startsWith(realDir + "/")) {
+        fail(rel, "file is a symlink that leaves the skill directory");
+        continue;
+      }
+      if (!statSync(file).isFile()) {
+        fail(rel, "not a regular file");
+        continue;
+      }
       const content = readFileSync(file, "utf8");
       const noCode = stripCode(content).replace(/`[^`\n]*`/g, "");
       for (const [, target] of noCode.matchAll(/\]\(([^)\s]+)\)/g)) {
@@ -229,6 +251,10 @@ export function lint(root, { baseRef } = {}) {
         }
         if (!existsSync(dest)) {
           fail(rel, `broken link: ${target}`);
+          continue;
+        }
+        if (!realpathSync(dest).startsWith(realDir + "/")) {
+          fail(rel, `link leaves the skill directory: ${target}. Name the sibling skill in backticks instead`);
           continue;
         }
         linked.add(dest);
