@@ -32,7 +32,7 @@ Write the set down before building, one line each, named the way the product tal
 
 ## 3. Build the throwaway page
 
-A scratch route inside the app holds the real component, imported from the project and untouched. The route inherits the app's layout, fonts, global styles and providers for free.
+A scratch route inside the app holds the real component, imported from the project and untouched. The route inherits the app's layout, fonts, global styles and providers for free. Guard it so a production build either omits the route or answers not found, checking `process.env.NODE_ENV` or the framework's development flag.
 
 Where the framework splits server from client components, the page is client code, `"use client"` in Next. Otherwise fixture data can silently vanish crossing that boundary, and the page renders empty.
 
@@ -77,3 +77,4 @@ Delete the page folder and any seam the user approved. Then search the codebase 
 | --- | --- |
 | "Item 1", "Test user", three rows | Product-shaped data in real quantities |
 | `var(--` or a project class in the switcher's CSS | Keep it visibly outside the design system |
+| A scratch route reachable in a production build | Guard it so a production build omits the route or answers not found |

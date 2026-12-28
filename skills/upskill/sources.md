@@ -9,7 +9,7 @@ Check each path and use what exists. Formats change between versions, so read th
 | Cursor | none in one file | `~/.cursor/projects/<project path with slashes as dashes>/agent-transcripts/<id>/<id>.jsonl`. Entries carry no date field, so use the file's modified time |
 | opencode | none in one file | `~/.local/share/opencode/` |
 
-A harness missing from this table still keeps its history somewhere under the home directory. Look for it before reporting the source as missing.
+A harness missing from this table still keeps its history somewhere under the home directory. Find it by matching the harness name against the top-level dot-directories, then the tool directories inside them, rather than walking the whole home tree. Skip project checkouts and package directories, which hold dependencies rather than sessions.
 
 ## Matching prompts to the project
 

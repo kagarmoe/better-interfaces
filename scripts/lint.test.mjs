@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { cpSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
@@ -8,11 +8,16 @@ import { lint, punctuationProblems, sentences } from "./lint.mjs";
 
 const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
-function mutated(file, edit) {
+function copyRepo() {
   const root = mkdtempSync(join(tmpdir(), "skills-lint-"));
   for (const entry of [".claude-plugin", "skills", "README.md", "AGENTS.md", "opencode.json"]) {
     cpSync(join(repo, entry), join(root, entry), { recursive: true });
   }
+  return root;
+}
+
+function mutated(file, edit) {
+  const root = copyRepo();
   writeFileSync(join(root, file), edit(readFileSync(join(root, file), "utf8")));
   return lint(root).join("\n");
 }
@@ -58,3 +63,20 @@ const cases = [
 for (const [name, file, edit, expected] of cases) {
   test(`rejects ${name}`, () => assert.match(mutated(file, edit), expected));
 }
+
+test("rejects a link whose real target escapes the skill directory through a symlink", () => {
+  const root = copyRepo();
+  writeFileSync(join(root, "outside.md"), "# Outside\n");
+  symlinkSync("../../outside.md", join(root, "skills/better-ui/target.md"));
+  const skill = join(root, "skills/better-ui/SKILL.md");
+  writeFileSync(skill, `${readFileSync(skill, "utf8")}\n[escape](target.md)\n`);
+  assert.match(lint(root).join("\n"), /leaves the skill directory/);
+});
+
+test("does not follow a symlinked directory out of the skill", () => {
+  const root = copyRepo();
+  mkdirSync(join(root, "outside-dir"));
+  writeFileSync(join(root, "outside-dir", "leak.md"), "An em dash \u2014 leaks.\n");
+  symlinkSync(join(root, "outside-dir"), join(root, "skills/better-ui/leak"));
+  assert.deepEqual(lint(root), []);
+});
